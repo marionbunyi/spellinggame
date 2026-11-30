@@ -1,0 +1,1283 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spelling Game</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<style>
+*{box-sizing:border-box}
+
+:root{
+--ink:#24334d;
+--blue:#4d8dff;
+--pink:#ff7fba;
+--yellow:#ffd84d;
+--mint:#56d8b5;
+--purple:#8d75ff;
+}
+
+body{
+margin:0;
+font-family:Arial,Helvetica,sans-serif;
+background:linear-gradient(135deg,#dff5ff,#fff1f8 55%,#fff8d9);
+color:var(--ink);
+min-height:100vh;
+background-image:
+linear-gradient(#e6f5ffdd,#fff2f8dd),
+url("https://raw.githubusercontent.com/marionbunyi/spellinggame/main/background.jpg");
+background-size:cover;
+background-position:center;
+background-attachment:fixed;
+}
+
+button,input{font:inherit}
+
+button{
+border:0;
+border-radius:14px;
+padding:12px 17px;
+font-weight:800;
+cursor:pointer;
+color:#24334d;
+box-shadow:0 3px 0 #00000014;
+transition:.12s;
+}
+
+button:active{transform:translateY(2px);box-shadow:none}
+
+.primary{background:var(--blue);color:white}
+.green{background:var(--mint)}
+.yellow{background:var(--yellow)}
+.pink{background:var(--pink)}
+.purple{background:var(--purple);color:white}
+.gray{background:#e9eef6}
+
+input{
+border:2px solid #dce5f1;
+border-radius:12px;
+padding:12px;
+width:100%;
+outline:none;
+}
+
+input:focus{border-color:var(--blue)}
+
+header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+gap:12px;
+padding:14px 20px;
+background:#ffffffb8;
+backdrop-filter:blur(8px);
+position:sticky;
+top:0;
+z-index:5;
+border-bottom:1px solid white;
+}
+
+.logo{
+font-weight:900;
+font-size:clamp(18px,3vw,28px);
+display:flex;
+align-items:center;
+gap:10px;
+}
+
+.logo span{background:var(--yellow);border-radius:12px;padding:7px 10px}
+
+#firebaseStatus{
+font-size:13px;
+font-weight:800;
+background:white;
+border-radius:20px;
+padding:9px 12px;
+}
+
+main{max-width:1200px;margin:0 auto;padding:18px}
+
+.screen{display:none}
+.screen.active{display:block}
+
+.hero{
+display:grid;
+grid-template-columns:1.1fr .9fr;
+gap:20px;
+align-items:center;
+background:white;
+border-radius:24px;
+padding:clamp(16px,3vw,30px);
+box-shadow:0 8px 24px #33446612;
+}
+
+.hero h1{
+font-size:clamp(28px,5vw,48px);
+line-height:1.02;
+margin:0 0 10px;
+}
+
+.hero p{font-size:18px;color:#5b6880;margin:0 0 20px}
+.hero img{width:100%;max-height:320px;object-fit:contain}
+
+.choice{
+display:grid;
+grid-template-columns:repeat(2,minmax(0,1fr));
+gap:18px;
+margin-top:20px;
+}
+
+.card{
+background:white;
+border-radius:22px;
+padding:22px;
+box-shadow:0 7px 20px #33446612;
+}
+
+.card h2{margin:0 0 12px}
+.card p{color:#65728a}
+
+.roleCard{
+display:flex;
+flex-direction:column;
+align-items:center;
+text-align:center;
+gap:10px;
+cursor:pointer;
+transition:.15s;
+}
+
+.roleCard:hover{transform:translateY(-3px)}
+.roleCard img{height:150px;max-width:100%;object-fit:contain}
+
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+
+.label{font-weight:800;display:block;margin:12px 0 6px}
+.small{font-size:13px;color:#68758a}
+.roomBig{font-size:clamp(28px,6vw,56px);letter-spacing:7px;font-weight:900;color:#375baf}
+
+.topControls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.topControls button{padding:9px 12px}
+
+.workspace{
+display:grid;
+grid-template-columns:minmax(0,1fr) 300px;
+gap:18px;
+}
+
+.boardCard{
+background:white;
+border-radius:22px;
+padding:14px;
+box-shadow:0 8px 24px #33446612;
+}
+
+.canvasWrap{
+position:relative;
+width:100%;
+background:white;
+border:3px dashed #d9e5f4;
+border-radius:18px;
+overflow:hidden;
+touch-action:none;
+}
+
+#writeCanvas{
+display:block;
+width:100%;
+height:min(55vh,500px);
+touch-action:none;
+background:white;
+cursor:crosshair;
+}
+
+.canvasTools{
+display:flex;
+gap:8px;
+flex-wrap:wrap;
+padding:10px 0 0;
+}
+
+.canvasTools button{padding:10px 12px}
+
+.overlay{
+position:absolute;
+inset:0;
+display:none;
+align-items:center;
+justify-content:center;
+background:#e8f3ffed;
+z-index:2;
+text-align:center;
+flex-direction:column;
+gap:10px;
+}
+
+.overlay.show{display:flex}
+.overlay h1{font-size:clamp(36px,8vw,80px);margin:0;color:#3156a7}
+.overlay p{font-weight:700;margin:0}
+
+.sideCard{
+background:white;
+border-radius:22px;
+padding:18px;
+box-shadow:0 8px 24px #33446612;
+}
+
+.sideCard h3{margin-top:0}
+
+.timer{
+font-size:clamp(32px,5vw,46px);
+font-weight:900;
+text-align:center;
+padding:14px;
+background:#fff7d4;
+border-radius:16px;
+}
+
+.stat{
+background:#f2f7ff;
+border-radius:14px;
+padding:12px;
+margin:10px 0;
+font-weight:800;
+}
+
+.gallery{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+gap:14px;
+margin-top:18px;
+}
+
+.answerCard{
+background:white;
+border-radius:16px;
+padding:10px;
+box-shadow:0 4px 14px #33446612;
+min-width:0;
+}
+
+.answerCard .name{
+font-weight:900;
+text-align:center;
+margin-bottom:8px;
+overflow-wrap:anywhere;
+}
+
+.answerCard img{
+display:block;
+width:100%;
+aspect-ratio:4/3;
+object-fit:contain;
+background:white;
+border:1px solid #e6edf7;
+border-radius:10px;
+}
+
+.revealBar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+.fullscreenGallery{
+position:fixed;
+inset:0;
+background:#f3f8ff;
+z-index:20;
+overflow:auto;
+padding:18px;
+display:none;
+}
+
+.fullscreenGallery.show{display:block}
+
+.galleryTitle{
+display:flex;
+justify-content:space-between;
+gap:10px;
+align-items:center;
+flex-wrap:wrap;
+}
+
+.fullscreenGallery .gallery{
+grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+}
+
+.hidden{display:none!important}
+
+@media(max-width:800px){
+.hero{grid-template-columns:1fr}
+.hero img{max-height:190px}
+.workspace{grid-template-columns:1fr}
+.choice{grid-template-columns:1fr 1fr}
+main{padding:12px}
+}
+
+@media(max-width:480px){
+header{padding:10px}
+.choice{grid-template-columns:1fr}
+.roleCard img{height:120px}
+.card{padding:16px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="logo"><span>✏️</span> SPELLING GAME</div>
+<div id="firebaseStatus">🟠 Connecting...</div>
+</header>
+
+<main>
+
+<!-- HOME -->
+
+<section id="homeScreen" class="screen active">
+
+<div class="hero">
+<div>
+<h1>Write it.<br>Spell it!</h1>
+<p>A fun handwriting spelling game for the whole class.</p>
+</div>
+
+<img src="https://raw.githubusercontent.com/marionbunyi/spellinggame/main/student.png" alt="Student">
+</div>
+
+<div class="choice">
+
+<div class="card roleCard" onclick="showTeacher()">
+<img src="https://raw.githubusercontent.com/marionbunyi/spellinggame/main/teacher.png" alt="Teacher">
+<h2>TEACHER</h2>
+<button class="primary">START A GAME</button>
+</div>
+
+<div class="card roleCard" onclick="showStudent()">
+<img src="https://raw.githubusercontent.com/marionbunyi/spellinggame/main/student.png" alt="Student">
+<h2>STUDENT</h2>
+<button class="green">JOIN A GAME</button>
+</div>
+
+</div>
+</section>
+
+<!-- TEACHER SETUP -->
+
+<section id="teacherSetup" class="screen">
+<div class="card" style="max-width:640px;margin:auto">
+
+<div class="row">
+<button class="gray" onclick="goHome()">← HOME</button>
+<h2 style="margin:0">Teacher Setup</h2>
+</div>
+
+<label class="label">Timer (minutes)</label>
+
+<div class="row">
+<input id="mins" type="number" min="0" max="30" value="1">
+<input id="secs" type="number" min="0" max="59" value="0" aria-label="Seconds">
+</div>
+
+<p class="small">Set minutes and seconds.</p>
+
+<button class="primary" style="width:100%;margin-top:10px" onclick="createRoom()">CREATE ROOM</button>
+
+<div id="teacherSetupMsg" class="small" style="margin-top:12px"></div>
+</div>
+</section>
+
+<!-- STUDENT JOIN -->
+
+<section id="studentJoin" class="screen">
+
+<div class="card" style="max-width:520px;margin:auto">
+
+<div class="row">
+<button class="gray" onclick="goHome()">← HOME</button>
+<h2 style="margin:0">Join Game</h2>
+</div>
+
+<label class="label">Room code</label>
+<input id="joinCode" placeholder="4-letter code" maxlength="5" autocapitalize="characters">
+
+<label class="label">Your name</label>
+<input id="studentName" placeholder="Name / Team">
+
+<button class="green" style="width:100%;margin-top:14px" onclick="joinRoom()">JOIN</button>
+
+<div id="joinMsg" class="small" style="margin-top:12px"></div>
+
+</div>
+</section>
+
+<!-- TEACHER PANEL -->
+
+<section id="teacherScreen" class="screen">
+
+<div class="card">
+
+<div class="row" style="justify-content:space-between">
+<div>
+<h2 style="margin:0">Teacher Panel</h2>
+<div>Room: <span id="teacherRoomCode" class="roomBig"></span></div>
+</div>
+<button class="gray" onclick="goHome()">HOME</button>
+</div>
+
+<div class="topControls" style="margin-top:14px">
+<button class="primary" onclick="startRound()">▶ START / NEW ROUND</button>
+<button class="yellow" onclick="stopRound()">⏹ STOP TIMER</button>
+<button class="purple" onclick="revealAnswers()">👀 REVEAL</button>
+<button class="gray" onclick="hideAnswers()">HIDE</button>
+<button class="pink" onclick="clearAnswers()">CLEAR ANSWERS</button>
+<button class="gray" onclick="toggleMusic()">🔊 MUSIC ON/OFF</button>
+</div>
+
+</div>
+
+<div class="workspace" style="margin-top:16px">
+
+<div class="sideCard">
+<h3>Class Answers</h3>
+
+<div class="timer" id="teacherTimer">00:00</div>
+
+<div class="stat">Students joined: <span id="joinedCount">0</span></div>
+<div class="stat">Submitted: <span id="submittedCount">0</span></div>
+<div class="stat">Round: <span id="roundNumber">0</span></div>
+
+<p class="small">Say or show a spelling word. Start the timer, then reveal the class answers.</p>
+
+<button class="primary" style="width:100%" onclick="openGallery()">FULL SCREEN ANSWERS</button>
+</div>
+
+<div class="sideCard">
+<h3>Students</h3>
+<div id="studentList" class="small">Waiting for students...</div>
+</div>
+
+</div>
+
+<div id="teacherGallery" class="gallery"></div>
+</section>
+
+<!-- STUDENT WRITING SCREEN -->
+
+<section id="studentScreen" class="screen">
+
+<div class="card" style="margin-bottom:14px">
+
+<div class="row" style="justify-content:space-between">
+<div>
+<h2 style="margin:0">Hi, <span id="myName"></span>!</h2>
+<div class="small">Room <b id="myRoomCode"></b></div>
+</div>
+<button class="gray" onclick="goHome()">EXIT</button>
+</div>
+
+<div class="workspace">
+
+<div class="boardCard">
+
+<div class="canvasWrap">
+
+<canvas id="writeCanvas"></canvas>
+
+<div class="overlay" id="handsOverlay">
+<h1>✋ HANDS UP!</h1>
+<p>Wait for your teacher.</p>
+</div>
+
+</div>
+
+<div class="canvasTools">
+<button class="yellow" onclick="undoStroke()">↶ UNDO</button>
+<button class="gray" onclick="clearCanvas()">CLEAR</button>
+<button class="gray" onclick="setEraser(false)">✏️ PEN</button>
+<button class="gray" onclick="setEraser(true)">ERASER</button>
+<button class="primary" onclick="submitAnswer()">SUBMIT</button>
+</div>
+
+</div>
+
+<div class="sideCard">
+
+<div class="timer" id="studentTimer">--:--</div>
+
+<div class="stat" id="studentStatus">Waiting for teacher...</div>
+
+<p class="small">Write your answer. Tap SUBMIT when finished.</p>
+
+</div>
+
+</div>
+</div>
+</section>
+
+</main>
+
+<!-- FULLSCREEN ANSWERS -->
+
+<div id="fullGallery" class="fullscreenGallery">
+
+<div class="galleryTitle">
+<h2 style="margin:0">✏️ Class Answers</h2>
+
+<div class="row" style="flex:0 0 auto">
+<button class="yellow" onclick="closeGallery()">CLOSE</button>
+<button class="gray" onclick="toggleFullScreen()">⛶ FULL SCREEN</button>
+</div>
+</div>
+
+<div id="fullGalleryGrid" class="gallery"></div>
+
+</div>
+
+<script>
+
+/* FIREBASE */
+
+const firebaseConfig={
+apiKey:"AIzaSyCQsoC3mYX8n9OPtReBCkiX9pMg9YxE34",
+authDomain:"drawing-reveal.firebaseapp.com",
+databaseURL:"https://drawing-reveal-default-rtdb.asia-southeast1.firebasedatabase.app",
+projectId:"drawing-reveal",
+storageBucket:"drawing-reveal.firebasestorage.app",
+messagingSenderId:"120401215529",
+appId:"1:120401215529:web:a3f17cb8fe0c6ea8765c38",
+measurementId:"G-NFWGH0J75B"
+};
+
+let db=null;
+let room="";
+let role="";
+let studentId="";
+let studentName="";
+
+let roomData={};
+let students={};
+let answers={};
+
+let serverOffset=0;
+let roundIdSeen="";
+let submitted=false;
+
+let teacherTimerInterval=null;
+let studentTimerInterval=null;
+let stopRequested=false;
+
+let erase=false;
+let drawing=false;
+let lastPoint=null;
+let strokes=[];
+let currentStroke=[];
+
+let musicOn=false;
+let audioCtx=null;
+
+const $=id=>document.getElementById(id);
+
+const screens=[
+"homeScreen",
+"teacherSetup",
+"studentJoin",
+"teacherScreen",
+"studentScreen"
+];
+
+function showScreen(id){
+screens.forEach(s=>$(s).classList.remove("active"));
+$(id).classList.add("active");
+}
+
+function goHome(){
+stopLoops();
+showScreen("homeScreen");
+role="";
+room="";
+}
+
+function showTeacher(){
+role="teacher";
+showScreen("teacherSetup");
+}
+
+function showStudent(){
+role="student";
+showScreen("studentJoin");
+}
+
+function randomCode(){
+return Math.random().toString(36).slice(2,6).toUpperCase();
+}
+
+function randomId(){
+return "s"+Math.random().toString(36).slice(2,10);
+}
+
+function fmt(ms){
+ms=Math.max(0,Math.ceil(ms/1000));
+return String(Math.floor(ms/60)).padStart(2,"0")+":"+String(ms%60).padStart(2,"0");
+}
+
+function serverNow(){
+return Date.now()+serverOffset;
+}
+
+function stopLoops(){
+if(teacherTimerInterval)clearInterval(teacherTimerInterval);
+if(studentTimerInterval)clearInterval(studentTimerInterval);
+teacherTimerInterval=null;
+studentTimerInterval=null;
+}
+
+/* CONNECT FIREBASE */
+
+function initializeFirebase(){
+try{
+if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+db=firebase.database();
+
+db.ref(".info/serverTimeOffset").on("value",s=>{
+serverOffset=s.val()||0;
+});
+
+db.ref(".info/connected").on("value",s=>{
+$("firebaseStatus").textContent=s.val()?"🟢 Connected":"🟠 Connecting...";
+});
+
+}catch(e){
+$("firebaseStatus").textContent="🔴 Firebase error";
+console.error(e);
+}
+}
+
+initializeFirebase();
+
+/* CREATE ROOM */
+
+async function createRoom(){
+
+if(!db){
+$("teacherSetupMsg").textContent="Firebase connection unavailable.";
+return;
+}
+
+const m=Math.max(0,parseInt($("mins").value)||0);
+const s=Math.min(59,Math.max(0,parseInt($("secs").value)||0));
+const duration=m*60+s;
+
+if(duration<=0){
+$("teacherSetupMsg").textContent="Set a timer longer than 0.";
+return;
+}
+
+room=randomCode();
+
+const initial={
+teacherCreatedAt:firebase.database.ServerValue.TIMESTAMP,
+roundActive:false,
+endsAt:0,
+duration:duration,
+roundId:"",
+roundIndex:0,
+status:"waiting",
+revealed:false,
+students:{},
+drawings:{}
+};
+
+try{
+await db.ref("rooms/"+room).set(initial);
+
+$("teacherRoomCode").textContent=room;
+showScreen("teacherScreen");
+listenRoom();
+
+}catch(e){
+$("teacherSetupMsg").textContent="Could not create room. Check Firebase rules.";
+console.error(e);
+}
+}
+
+/* JOIN ROOM */
+
+async function joinRoom(){
+
+room=$("joinCode").value.trim().toUpperCase();
+studentName=$("studentName").value.trim();
+
+if(!room||!studentName){
+$("joinMsg").textContent="Enter the room code and your name.";
+return;
+}
+
+try{
+
+const snap=await db.ref("rooms/"+room).once("value");
+
+if(!snap.exists()){
+$("joinMsg").textContent="Room not found. Check the code.";
+return;
+}
+
+studentId=randomId();
+
+await db.ref("rooms/"+room+"/students/"+studentId).set({
+name:studentName,
+joinedAt:firebase.database.ServerValue.TIMESTAMP
+});
+
+$("myName").textContent=studentName;
+$("myRoomCode").textContent=room;
+
+showScreen("studentScreen");
+initCanvas();
+listenRoom();
+
+}catch(e){
+$("joinMsg").textContent="Could not join. Try again.";
+console.error(e);
+}
+}
+
+/* ROOM LISTENER */
+
+function listenRoom(){
+
+if(!room||!db)return;
+
+db.ref("rooms/"+room).on("value",snap=>{
+
+if(!snap.exists()){
+if(role==="student")$("studentStatus").textContent="Room closed.";
+return;
+}
+
+roomData=snap.val()||{};
+students=roomData.students||{};
+answers=roomData.drawings||{};
+
+if(role==="teacher"){
+renderTeacher();
+updateTeacherTimer();
+}
+
+if(role==="student"){
+syncStudentRound();
+updateStudentTimer();
+}
+
+});
+
+}
+
+/* TEACHER VIEW */
+
+function renderTeacher(){
+
+$("joinedCount").textContent=Object.keys(students).length;
+$("submittedCount").textContent=Object.keys(answers).length;
+$("roundNumber").textContent=roomData.roundIndex||0;
+
+$("studentList").innerHTML=
+Object.values(students).map(x=>
+"<div class='stat'>👤 "+escapeHtml(x.name||"Student")+"</div>"
+).join("")||"Waiting for students...";
+
+if(roomData.revealed){
+renderGallery($("teacherGallery"));
+}else{
+$("teacherGallery").innerHTML="";
+}
+
+}
+
+function escapeHtml(t){
+return String(t).replace(/[&<>"']/g,c=>({
+"&":"&amp;",
+"<":"&lt;",
+">":"&gt;",
+'"':"&quot;",
+"'":"&#39;"
+}[c])));
+}
+
+function renderGallery(container){
+
+if(!container)return;
+
+const entries=Object.entries(answers||{})
+.sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||""));
+
+container.innerHTML=entries.map(([id,a])=>
+'<div class="answerCard">'+
+'<div class="name">'+escapeHtml(a.name||"Student")+'</div>'+
+'<img alt="handwriting answer" src="'+a.image+'">'+
+'</div>'
+).join("");
+
+}
+
+/* TIMER */
+
+function updateTeacherTimer(){
+
+if(teacherTimerInterval)clearInterval(teacherTimerInterval);
+
+stopRequested=false;
+
+teacherTimerInterval=setInterval(()=>{
+
+$("teacherTimer").textContent=
+roomData.roundActive
+?fmt((roomData.endsAt||0)-serverNow())
+:"00:00";
+
+if(roomData.roundActive&&(roomData.endsAt-serverNow())<=0&&!stopRequested){
+stopRequested=true;
+stopRound();
+}
+
+},250);
+
+}
+
+async function startRound(){
+
+if(!room||role!=="teacher")return;
+
+const duration=Math.max(1,Number(roomData.duration)||60);
+const newRound=(Number(roomData.roundIndex)||0)+1;
+const end=serverNow()+duration*1000;
+
+stopRequested=false;
+
+await db.ref("rooms/"+room).update({
+roundIndex:newRound,
+roundId:Date.now()+"_"+Math.random().toString(36).slice(2,6),
+roundActive:true,
+status:"writing",
+revealed:false,
+endsAt:end,
+drawings:{}
+});
+
+}
+
+async function stopRound(){
+
+if(!room||role!=="teacher")return;
+
+stopRequested=true;
+
+await db.ref("rooms/"+room).update({
+roundActive:false,
+status:"stopped",
+revealed:false
+});
+
+}
+
+async function revealAnswers(){
+
+if(!room)return;
+
+await db.ref("rooms/"+room).update({
+roundActive:false,
+status:"revealed",
+revealed:true
+});
+
+}
+
+async function hideAnswers(){
+
+if(!room)return;
+
+await db.ref("rooms/"+room).update({
+revealed:false,
+status:"stopped"
+});
+
+}
+
+async function clearAnswers(){
+
+if(!room)return;
+
+await db.ref("rooms/"+room+"/drawings").remove();
+
+await db.ref("rooms/"+room).update({
+revealed:false
+});
+
+}
+
+/* STUDENT ROUND STATE */
+
+function syncStudentRound(){
+
+const active=!!roomData.roundActive;
+const rid=roomData.roundId||"";
+
+if(rid&&rid!==roundIdSeen){
+
+roundIdSeen=rid;
+submitted=false;
+strokes=[];
+currentStroke=[];
+clearCanvasVisual();
+
+$("handsOverlay").classList.remove("show");
+
+}
+
+if(!active){
+
+if(roomData.status==="revealed"){
+
+$("studentStatus").textContent="Answers revealed!";
+$("handsOverlay").classList.add("show");
+
+}else if(roomData.status==="stopped"){
+
+$("studentStatus").textContent="Time is up!";
+$("handsOverlay").classList.add("show");
+
+}else{
+
+$("studentStatus").textContent="Waiting for teacher...";
+
+}
+
+}else{
+
+$("studentStatus").textContent=submitted?"Submitted!":"Write your answer!";
+
+if(submitted){
+$("handsOverlay").classList.add("show");
+}else{
+$("handsOverlay").classList.remove("show");
+}
+
+}
+
+if(roomData.revealed){
+$("studentStatus").textContent="Answers revealed!";
+}
+
+}
+
+function updateStudentTimer(){
+
+if(studentTimerInterval)clearInterval(studentTimerInterval);
+
+studentTimerInterval=setInterval(()=>{
+
+$("studentTimer").textContent=
+roomData.roundActive
+?fmt((roomData.endsAt||0)-serverNow())
+:"--:--";
+
+if(roomData.roundActive&&(roomData.endsAt-serverNow())<=0){
+$("studentTimer").textContent="00:00";
+submitAnswer(true);
+}
+
+},250);
+
+}
+
+/* WRITING CANVAS */
+
+const canvas=$("writeCanvas");
+let ctx=canvas.getContext("2d");
+let canvasInitialized=false;
+
+function initCanvas(){
+
+if(canvasInitialized)return;
+canvasInitialized=true;
+
+resizeCanvas();
+
+window.addEventListener("resize",resizeCanvas);
+
+canvas.addEventListener("pointerdown",pointerDown);
+canvas.addEventListener("pointermove",pointerMove);
+canvas.addEventListener("pointerup",pointerUp);
+canvas.addEventListener("pointercancel",pointerUp);
+canvas.addEventListener("pointerleave",pointerUp);
+
+}
+
+function resizeCanvas(){
+
+if(!canvas)return;
+
+const rect=canvas.getBoundingClientRect();
+
+const old=document.createElement("canvas");
+old.width=canvas.width;
+old.height=canvas.height;
+
+old.getContext("2d").drawImage(canvas,0,0);
+
+canvas.width=Math.max(1,Math.floor(rect.width*2));
+canvas.height=Math.max(1,Math.floor(rect.height*2));
+
+ctx=canvas.getContext("2d");
+ctx.lineCap="round";
+ctx.lineJoin="round";
+ctx.lineWidth=7;
+ctx.strokeStyle="#24334d";
+ctx.fillStyle="#24334d";
+
+ctx.scale(2,2);
+
+if(old.width&&old.height){
+ctx.drawImage(old,0,0,old.width,old.height,0,0,rect.width,rect.height);
+}
+
+}
+
+function canvasPoint(e){
+
+const r=canvas.getBoundingClientRect();
+
+return{
+x:e.clientX-r.left,
+y:e.clientY-r.top
+};
+
+}
+
+function pointerDown(e){
+
+if(!roomData.roundActive||submitted||$("handsOverlay").classList.contains("show"))return;
+
+e.preventDefault();
+
+canvas.setPointerCapture(e.pointerId);
+
+drawing=true;
+lastPoint=canvasPoint(e);
+currentStroke=[lastPoint];
+
+ctx.beginPath();
+ctx.moveTo(lastPoint.x,lastPoint.y);
+ctx.lineWidth=erase?22:5;
+ctx.strokeStyle=erase?"#ffffff":"#24334d";
+ctx.lineCap="round";
+ctx.lineJoin="round";
+
+}
+
+function pointerMove(e){
+
+if(!drawing)return;
+
+e.preventDefault();
+
+const p=canvasPoint(e);
+
+ctx.lineTo(p.x,p.y);
+ctx.stroke();
+
+currentStroke.push(p);
+lastPoint=p;
+
+}
+
+function pointerUp(){
+
+if(!drawing)return;
+
+drawing=false;
+
+strokes.push(currentStroke.slice());
+currentStroke=[];
+lastPoint=null;
+
+}
+
+function setEraser(v){
+erase=!!v;
+}
+
+function clearCanvasVisual(){
+
+ctx.clearRect(0,0,canvas.width/2,canvas.height/2);
+
+}
+
+function clearCanvas(){
+
+if(submitted||!roomData.roundActive)return;
+
+clearCanvasVisual();
+strokes=[];
+
+}
+
+function undoStroke(){
+
+if(submitted||!roomData.roundActive||!strokes.length)return;
+
+strokes.pop();
+redraw();
+
+}
+
+function redraw(){
+
+clearCanvasVisual();
+
+strokes.forEach(st=>{
+
+if(!st.length)return;
+
+ctx.beginPath();
+ctx.lineWidth=5;
+ctx.strokeStyle="#24334d";
+ctx.lineCap="round";
+ctx.lineJoin="round";
+ctx.moveTo(st[0].x,st[0].y);
+
+st.slice(1).forEach(p=>ctx.lineTo(p.x, p.y));
+
+ctx.stroke();
+
+});
+
+}
+
+/* SUBMIT */
+
+async function submitAnswer(auto=false){
+
+if(role!=="student"||submitted||!room)return;
+
+submitted=true;
+
+$("handsOverlay").classList.add("show");
+
+$("studentStatus").textContent=auto?"Time is up!":"Submitted!";
+
+try{
+
+const data=canvas.toDataURL("image/png");
+
+await db.ref("rooms/"+room+"/drawings/"+studentId).set({
+name:studentName,
+image:data,
+submittedAt:firebase.database.ServerValue.TIMESTAMP,
+roundId:roomData.roundId||""
+});
+
+}catch(e){
+
+$("studentStatus").textContent="Submit failed. Please try again.";
+submitted=false;
+$("handsOverlay").classList.remove("show");
+console.error(e);
+
+}
+
+}
+
+/* ANSWER GALLERY */
+
+function openGallery(){
+
+renderGallery($("fullGalleryGrid"));
+$("fullGallery").classList.add("show");
+
+}
+
+function closeGallery(){
+
+$("fullGallery").classList.remove("show");
+
+}
+
+async function toggleFullScreen(){
+
+const el=$("fullGallery");
+
+if(!document.fullscreenElement){
+await el.requestFullscreen?.();
+}else{
+await document.exitFullscreen?.();
+}
+
+}
+
+/* SIMPLE BACKGROUND MUSIC */
+
+function toggleMusic(){
+
+musicOn=!musicOn;
+
+if(musicOn){
+playMusic();
+}else{
+stopMusic();
+}
+
+}
+
+function playMusic(){
+
+if(!musicOn)return;
+
+try{
+
+audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+
+const notes=[523.25,659.25,783.99,659.25];
+let i=0;
+
+function beep(){
+
+if(!musicOn)return;
+
+const osc=audioCtx.createOscillator();
+const gain=audioCtx.createGain();
+
+osc.type="sine";
+osc.frequency.value=notes[i++%notes.length];
+
+gain.gain.setValueAtTime(.0001,audioCtx.currentTime);
+gain.gain.exponentialRampToValueAtTime(.035,audioCtx.currentTime+.03);
+gain.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.22);
+
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+
+osc.start();
+osc.stop(audioCtx.currentTime+.24);
+
+setTimeout(beep,500);
+
+}
+
+beep();
+
+}catch(e){
+console.warn(e);
+}
+
+}
+
+function stopMusic(){
+musicOn=false;
+}
+
+</script>
+</body>
+</html>
